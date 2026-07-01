@@ -1,0 +1,219 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Halloween Arcade</title>
+
+<style>
+body {
+  margin: 0;
+  background: black;
+  color: orange;
+  text-align: center;
+  font-family: monospace;
+}
+
+canvas {
+  display:block;
+  margin:auto;
+  background:black;
+  box-shadow:0 0 20px orange;
+}
+
+/* CRT Scanlines */
+#filter {
+  position:absolute;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  background:repeating-linear-gradient(
+    to bottom,
+    rgba(255,255,255,0.05) 0px,
+    rgba(255,255,255,0.05) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+button {
+  margin:5px;
+  padding:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🎃 Halloween Arcade 👻</h2>
+<canvas id="game" width="400" height="600"></canvas>
+<div id="filter"></div>
+
+<br>
+<button onclick="startGame()">Start</button>
+<button onclick="openShop()">Shop</button>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+/* AUDIO */
+const catchSound = new Audio("https://cdn.pixabay.com/audio/2022/03/15/audio_8f6b9c7c6c.mp3");
+const hitSound = new Audio("https://cdn.pixabay.com/audio/2022/03/15/audio_66b6a6a21e.mp3");
+
+/* GAME STATE */
+let player, items, score, lives, combo, running;
+let upgrades = { speed:6, width:80 };
+let highScore = localStorage.getItem("hs") || 0;
+
+/* START */
+function startGame() {
+  player = { x:160, y:520 };
+  items = [];
+  score = 0;
+  lives = 3;
+  combo = 0;
+  running = true;
+}
+
+/* SHOP */
+function openShop() {
+  let choice = prompt(
+`SHOP:
+1 = Wider bucket (10 pts)
+2 = Faster speed (10 pts)
+3 = Extra life (15 pts)`
+  );
+
+  if (choice == 1 && score >= 10) {
+    upgrades.width += 10;
+    score -= 10;
+  }
+  if (choice == 2 && score >= 10) {
+    upgrades.speed += 1;
+    score -= 10;
+  }
+  if (choice == 3 && score >= 15) {
+    lives++;
+    score -= 15;
+  }
+}
+
+/* CONTROLS (MOBILE + MOUSE) */
+canvas.addEventListener("touchmove", e=>{
+  player.x = e.touches[0].clientX - 50;
+});
+
+canvas.addEventListener("mousemove", e=>{
+  if (e.buttons) player.x = e.clientX - 50;
+});
+
+/* SPAWN */
+function spawn() {
+  let r = Math.random();
+  let type = "candy";
+
+  if (r < 0.15) type = "ghost";
+  else if (r < 0.3) type = "bat";
+  else if (r < 0.4) type = "gold";
+
+  items.push({
+    x:Math.random()*380,
+    y:-20,
+    type:type,
+    speed:2+Math.random()*3
+  });
+}
+
+/* UPDATE */
+function update() {
+  if (!running) return;
+
+  items.forEach((o,i)=>{
+    o.y += o.speed;
+
+    if (o.y > 520 &&
+        o.x < player.x + upgrades.width &&
+        o.x+20 > player.x) {
+
+      if (o.type==="candy") {
+        score += 1 + combo;
+        combo++;
+        catchSound.play();
+      }
+
+      if (o.type==="gold") {
+        score += 5;
+        catchSound.play();
+      }
+
+      if (o.type==="ghost") {
+        combo=0;
+      }
+
+      if (o.type==="bat") {
+        lives--;
+        hitSound.play();
+      }
+
+      items.splice(i,1);
+    }
+
+    if (o.y>600) items.splice(i,1);
+  });
+
+  if (lives<=0) {
+    running=false;
+    if (score>highScore){
+      localStorage.setItem("hs",score);
+    }
+  }
+}
+
+/* DRAW */
+function draw() {
+  ctx.clearRect(0,0,400,600);
+
+  /* VHS Flicker */
+  ctx.globalAlpha = 0.95 + Math.random()*0.05;
+
+  /* Player */
+  ctx.fillStyle="orange";
+  ctx.fillRect(player.x,520,upgrades.width,15);
+
+  /* Objects */
+  items.forEach(o=>{
+    if (o.type==="candy") ctx.fillStyle="pink";
+    if (o.type==="gold") ctx.fillStyle="yellow";
+    if (o.type==="ghost") ctx.fillStyle="white";
+    if (o.type==="bat") ctx.fillStyle="purple";
+
+    ctx.fillRect(o.x,o.y,20,20);
+  });
+
+  /* HUD */
+  ctx.fillStyle="orange";
+  ctx.fillText("Score:"+score,10,20);
+  ctx.fillText("Lives:"+lives,10,40);
+  ctx.fillText("High:"+highScore,10,60);
+
+  if (!running) {
+    ctx.fillStyle="red";
+    ctx.font="30px monospace";
+    ctx.fillText("GAME OVER",100,300);
+  }
+}
+
+/* LOOP */
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+setInterval(()=>running && spawn(),700);
+startGame();
+loop();
+</script>
+
+</body>
+</html>
